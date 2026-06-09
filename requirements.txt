@@ -1,0 +1,48 @@
+# James v3.0 — local AI COO for KAI Automation Systems
+# All dependencies run fully offline. No cloud services required at runtime.
+
+# Web / API
+fastapi==0.136.1
+uvicorn[standard]==0.47.0
+python-multipart==0.0.20
+python-dotenv==1.2.2
+
+# LLM transport (Foundry Local, OpenAI-compatible)
+httpx==0.28.1
+
+# System / process inspection (Foundry port auto-detection)
+psutil==7.2.2
+
+# RAG: local vector store + local embeddings
+chromadb==1.5.9
+sentence-transformers==5.5.0
+
+# Document generation
+fpdf2==2.8.7
+openpyxl==3.1.5
+python-docx==1.1.2
+
+# OCR
+pytesseract==0.3.13
+Pillow==12.2.0
+# PDF scan -> image conversion (requires the poppler binaries on PATH)
+pdf2image==1.17.0
+
+# Google Workspace connector (Calendar / Gmail / Drive) — opt-in, not local-first
+google-api-python-client
+google-auth-httplib2
+google-auth-oauthlib
+
+# Voice interface (local, offline I/O layer) ---------------------------------
+# STT: faster-whisper (CTranslate2 backend, CPU, x64-emulation friendly on ARM)
+faster-whisper==1.2.1
+# Microphone capture (simpler API + fewer Windows ARM issues than pyaudio)
+sounddevice==0.5.5
+# TTS primary: pyttsx3 (offline Windows SAPI5, zero extra services)
+pyttsx3==2.99
+# Reliable (resumable, chunked) download of the Whisper weights from the HF Hub
+# on first run; the model is cached locally and used fully offline thereafter.
+hf_xet==1.5.0
+# TTS optional (higher quality) — only if it installs without CUDA/AVX2 issues
+# under x64 emulation on ARM. James falls back to pyttsx3 if import/init fails.
+# chatterbox-tts

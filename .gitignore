@@ -1,0 +1,36 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Secrets / local config — NEVER commit these
+.env
+*.env
+
+# Google OAuth — credentials and tokens contain sensitive auth data
+credentials/*.json
+credentials/google_credentials.json
+credentials/google_token.json
+credentials/client_secret_*.json
+
+# Local data — privacy-sensitive, never leaves the machine
+memory/db/
+memory/chroma/
+exports/
+
+# Internal development logs — local context only, not for public repo
+docs/status_*.md
+
+# Logs
+*.log
+logs/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

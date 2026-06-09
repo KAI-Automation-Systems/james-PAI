@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>James — KAI Automation Systems</title>
+  <style>
+    :root {
+      --bg: #080810;
+      --surface: #0f1020;
+      --elevated: #15172b;
+      --accent: #4f6ef7;
+      --accent-2: #6366f1;
+      --border: rgba(79, 110, 247, 0.15);
+      --border-strong: rgba(79, 110, 247, 0.30);
+      --text: #e8eaf6;
+      --muted: #5c6080;
+      --success: #22c55e;
+      --error: #ef4444;
+      --warn: #f59e0b;
+      --user-bg: #1a1d35;
+      --t: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --accent-james: #6366f1;
+      --accent-accounting: #10b981;
+      --accent-legal: #f59e0b;
+      --accent-sales: #3b82f6;
+      --accent-marketing: #ec4899;
+      --accent-onboarding: #8b5cf6;
+      --accent-research: #14b8a6;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 14px; line-height: 1.5;
+    }
+    button { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* ---------- VOICE VIEW ---------- */
+    .voice-view {
+      position: fixed; inset: 0;
+      display: grid; grid-template-rows: auto 1fr auto;
+      background: radial-gradient(circle at 50% 45%, #0d0f1f 0%, var(--bg) 70%);
+    }
+
+    /* Top bar */
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 24px; z-index: 5;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand .wordmark { font-weight: 600; font-size: 19px; letter-spacing: -0.02em; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background var(--t); }
+    .status-dot.online { background: var(--success); animation: pulse 2.4s ease-in-out infinite; }
+    .status-dot.offline { background: var(--error); }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+    }
+
+    .icon-btn {
+      position: relative;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; transition: var(--t);
+    }
+    .icon-btn:hover { border-color: var(--border-strong); background: var(--elevated); box-shadow: 0 0 22px rgba(79,110,247,0.18); }
+    .icon-btn svg { width: 20px; height: 20px; }
+    .icon-btn .unread-dot {
+      position: absolute; top: 8px; right: 8px; width: 9px; height: 9px;
+      border-radius: 50%; background: var(--accent); border: 2px solid var(--surface);
+      opacity: 0; transform: scale(0.4); transition: var(--t);
+    }
+    .icon-btn.has-unread .unread-dot { opacity: 1; transform: scale(1); }
+
+    /* Blob stage */
+    .stage {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px; min-height: 0;
+    }
+    .blob-wrap {
+      position: relative; width: 200px; height: 200px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .blob {
+      width: 200px; height: 200px;
+      background: radial-gradient(circle at 35% 30%, #7d92ff 0%, #3a47a8 45%, #1a2150 75%, #11163a 100%);
+      border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%;
+      box-shadow: 0 0 60px rgba(79,110,247,0.28), inset 0 0 40px rgba(125,146,255,0.25);
+      transition: box-shadow var(--t), background var(--t);
+      will-change: border-radius, transform;
+    }
+    .ripple {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 2px solid rgba(79,110,247,0.5); opacity: 0; pointer-events: none;
+    }
+    .orbit { position: absolute; inset: -26px; opacity: 0; transition: opacity var(--t); pointer-events: none; }
+    .orbit span {
+      position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -5.5px;
+      border-radius: 50%; background: var(--accent-2);
+      box-shadow: 0 0 12px rgba(99,102,241,0.8);
+    }
+    .orbit span:nth-child(1) { transform: rotate(0deg)   translateX(128px); }
+    .orbit span:nth-child(2) { transform: rotate(120deg) translateX(128px); }
+    .orbit span:nth-child(3) { transform: rotate(240deg) translateX(128px); }
+
+    /* Blob state animations */
+    @keyframes morphSlow {
+      0%,100% { border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
+      33%     { border-radius: 58% 42% 45% 55% / 55% 48% 52% 45%; }
+      66%     { border-radius: 38% 62% 56% 44% / 60% 55% 45% 40%; }
+    }
+    @keyframes morphFast {
+      0%,100% { border-radius: 60% 40% 38% 62% / 47% 62% 38% 53%; }
+      25%     { border-radius: 38% 62% 63% 37% / 55% 38% 62% 45%; }
+      50%     { border-radius: 50% 50% 55% 45% / 38% 58% 42% 62%; }
+      75%     { border-radius: 62% 38% 45% 55% / 60% 45% 55% 40%; }
+    }
+    @keyframes breath { 0%,100% { transform: scale(0.97); } 50% { transform: scale(1.03); } }
+    @keyframes talk   { 0%,100% { transform: scaleY(0.94) scaleX(1.02); } 50% { transform: scaleY(1.08) scaleX(0.97); } }
+    @keyframes spin   { to { transform: rotate(360deg); } }
+    @keyframes rippleExpand { 0% { transform: scale(0.75); opacity: 0.65; } 100% { transform: scale(2.1); opacity: 0; } }
+
+    .blob-wrap[data-state="idle"] .blob {
+      animation: morphSlow 9s ease-in-out infinite, breath 3s ease-in-out infinite;
+      box-shadow: 0 0 55px rgba(79,110,247,0.22), inset 0 0 40px rgba(125,146,255,0.2);
+    }
+    .blob-wrap[data-state="listening"] .blob {
+      animation: morphFast 4s ease-in-out infinite, breath 2s ease-in-out infinite;
+      box-shadow: 0 0 95px rgba(79,110,247,0.55), inset 0 0 48px rgba(125,146,255,0.35);
+    }
+    .blob-wrap[data-state="listening"] .ripple { animation: rippleExpand 2.2s ease-out infinite; }
+    .blob-wrap[data-state="listening"] .ripple.r2 { animation-delay: 1.1s; }
+    .blob-wrap[data-state="thinking"] {
+      animation: spin 6s linear infinite;
+    }
+    .blob-wrap[data-state="thinking"] .blob {
+      animation: morphFast 2.6s ease-in-out infinite;
+      background: radial-gradient(circle at 35% 30%, #c4a0ff 0%, #8a6ad6 40%, #6b4fb0 70%, #3a2c66 100%);
+      box-shadow: 0 0 80px rgba(180,130,255,0.45), inset 0 0 44px rgba(245,180,120,0.22);
+    }
+    .blob-wrap[data-state="thinking"] .orbit { opacity: 1; }
+    .blob-wrap[data-state="speaking"] .blob {
+      animation: morphFast 3s ease-in-out infinite, talk 0.5s ease-in-out infinite;
+      box-shadow: 0 0 100px rgba(79,110,247,0.6), inset 0 0 50px rgba(125,146,255,0.4);
+    }
+
+    .blob-status { font-size: 13px; color: var(--muted); letter-spacing: 0.02em; min-height: 18px; }
+    .blob-transcript {
+      font-size: 13px; color: var(--muted); font-style: italic; max-width: 460px;
+      text-align: center; padding: 0 20px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      opacity: 0; transition: opacity var(--t); min-height: 19px;
+    }
+    .blob-transcript.show { opacity: 0.85; }
+
+    /* Bottom bar */
+    .bottom-bar {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      padding: 22px 26px; gap: 12px; z-index: 5;
+    }
+    .bottom-left { display: flex; align-items: center; gap: 10px; justify-self: start; }
+    .bottom-right { display: flex; align-items: center; gap: 10px; justify-self: end; }
+
+    .lang-pill {
+      display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px; gap: 2px;
+    }
+    .lang-pill button {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 12px; padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: var(--t);
+    }
+    .lang-pill button.active { background: var(--accent); color: #fff; }
+    .lang-pill button:not(.active):hover { color: var(--text); }
+    select#language-select { position: absolute; left: -9999px; }
+
+    .mic-btn {
+      width: 56px; height: 56px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      color: var(--muted); cursor: pointer; transition: var(--t); justify-self: center;
+    }
+    .mic-btn svg { width: 24px; height: 24px; }
+    .mic-btn:hover { color: var(--text); box-shadow: 0 0 26px rgba(79,110,247,0.25); }
+    .mic-btn.active {
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+      border-color: var(--accent); color: #fff;
+      box-shadow: 0 0 34px rgba(79,110,247,0.55);
+    }
+    .mic-btn.unavailable { opacity: 0.4; cursor: not-allowed; }
+
+    /* ---------- OVERLAYS / BACKDROP ---------- */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(4,4,12,0.55);
+      backdrop-filter: blur(2px); opacity: 0; pointer-events: none;
+      transition: opacity var(--t); z-index: 20;
+    }
+    .backdrop.show { opacity: 1; pointer-events: auto; }
+
+    /* ---------- CHAT PANEL ---------- */
+    .chat-panel {
+      position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: 420px; max-width: 100vw;
+      background: var(--surface); border-left: 1px solid var(--border-strong);
+      box-shadow: -24px 0 60px rgba(79,110,247,0.10);
+      transform: translateX(100%); transition: transform var(--t);
+      display: flex; flex-direction: column; z-index: 30;
+    }
+    .chat-panel.open { transform: translateX(0); }
+    .chat-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .context-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; background: var(--elevated); border: 1px solid var(--border); font-size: 12px; }
+    .context-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .context-hint { font-size: 11px; color: var(--muted); margin-left: 8px; }
+    .panel-close {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1;
+      transition: var(--t); flex-shrink: 0;
+    }
+    .panel-close:hover { color: var(--text); border-color: var(--border-strong); background: var(--elevated); }
+
+    .agent-row {
+      display: flex; gap: 7px; overflow-x: auto; padding: 12px 16px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: thin;
+    }
+    .agent-row::-webkit-scrollbar { height: 5px; }
+    .agent-row::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    .agent-pill {
+      display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 12px; cursor: pointer;
+      white-space: nowrap; transition: var(--t);
+    }
+    .agent-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pill-accent, var(--accent)); }
+    .agent-pill:hover { border-color: var(--border-strong); }
+    .agent-pill.active { border-color: var(--pill-accent, var(--accent)); background: color-mix(in srgb, var(--pill-accent, var(--accent)) 18%, var(--bg)); }
+
+    .messages { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .messages::-webkit-scrollbar { width: 7px; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    .msg-row { display: flex; flex-direction: column; max-width: 100%; }
+    .msg-row.user { align-items: flex-end; }
+    .msg-row.assistant { align-items: flex-start; }
+    .msg-bubble { max-width: 84%; padding: 10px 14px; word-break: break-word; }
+    .msg-row.user .msg-bubble { background: var(--user-bg); border-radius: 16px 16px 4px 16px; }
+    .msg-row.assistant .msg-bubble { background: var(--elevated); border-radius: 16px 16px 16px 4px; border: 1px solid var(--border); }
+    .msg-agent-badge { font-size: 11px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+    .msg-content { font-size: 14px; }
+    .msg-content pre { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow-x: auto; margin: 8px 0; font-size: 12px; }
+    .msg-content code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--bg); padding: 2px 5px; border-radius: 5px; }
+    .msg-content pre code { background: none; padding: 0; }
+    .msg-content strong { font-weight: 600; }
+    .msg-content.warn { color: var(--warn); }
+    .msg-content.error { color: var(--error); }
+    .msg-time { font-size: 11px; color: var(--muted); margin-top: 4px; padding: 0 4px; }
+    .tx-confirm { margin-top: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--success) 12%, var(--elevated)); border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border)); border-radius: 10px; font-size: 12px; color: var(--success); }
+    .download-card { border-left: 3px solid var(--success); background: #0d1f0d; border-radius: 10px; padding: 10px 14px; margin-top: 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .download-card a { background: var(--success); color: #000; font-weight: 600; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 13px; }
+    .download-card .download-filename { color: var(--muted); font-size: 12px; }
+    .qr-buttons { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .qr-btn { padding: 6px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; background: transparent; color: var(--accent); border: 1px solid var(--accent); transition: var(--t); }
+    .qr-btn:hover { background: var(--accent); color: #fff; }
+    .qr-btn:disabled { opacity: 0.45; cursor: default; }
+    .typing { display: flex; gap: 4px; padding: 12px 16px; background: var(--elevated); border-radius: 16px; border: 1px solid var(--border); width: fit-content; }
+    .typing span { width: 6px; height: 6px; background: var(--muted); border-radius: 50%; animation: bounce 1.2s ease-in-out infinite; }
+    .typing span:nth-child(2) { animation-delay: 0.15s; }
+    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce { 0%,60%,100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
+    .welcome { text-align: center; color: var(--muted); padding: 30px 16px; font-size: 14px; }
+    .welcome strong { color: var(--text); display: block; margin-bottom: 8px; font-size: 16px; }
+
+    .input-area { flex-shrink: 0; background: var(--bg); border-top: 1px solid var(--border); padding: 14px 16px; }
+    .input-row { display: flex; gap: 9px; align-items: flex-end; }
+    #messageInput { flex: 1; min-height: 44px; max-height: 120px; resize: none; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.45; outline: none; transition: border-color var(--t); }
+    #messageInput:focus { border-color: var(--accent); }
+    .btn-send { padding: 11px 18px; border: none; border-radius: 999px; background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0; transition: var(--t); }
+    .btn-send:hover { filter: brightness(1.1); box-shadow: 0 0 20px rgba(79,110,247,0.4); }
+    .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-attach { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; flex-shrink: 0; transition: var(--t); }
+    .btn-attach:hover { background: var(--elevated); border-color: var(--border-strong); }
+    .btn-attach:disabled { opacity: 0.4; cursor: not-allowed; }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 11px; cursor: pointer; transition: var(--t); }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .chip.accounting-only { display: none; }
+    body.agent-accounting .chip.accounting-only { display: inline-block; }
+
+    /* ---------- INFO DRAWER ---------- */
+    .info-drawer {
+      position: fixed; top: 0; left: 0; height: 100vh; height: 100dvh; width: 360px; max-width: 100vw;
+      background: var(--surface); border-right: 1px solid var(--border-strong);
+      box-shadow: 24px 0 60px rgba(79,110,247,0.10);
+      transform: translateX(-100%); transition: transform var(--t);
+      display: flex; flex-direction: column; z-index: 30;
+    }
+    .info-drawer.open { transform: translateX(0); }
+    .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .drawer-head h2 { font-size: 14px; font-weight: 600; }
+    .info-body { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 22px; }
+    .info-body::-webkit-scrollbar { width: 7px; }
+    .info-body::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    .info-section h3 { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+    .metric-bar-wrap { margin-bottom: 12px; }
+    .metric-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .metric-label span:last-child { color: var(--muted); }
+    .metric-bar { height: 6px; background: var(--elevated); border-radius: 3px; overflow: hidden; }
+    .metric-bar-fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.4s ease; }
+    .metric-bar-fill.ram { background: var(--accent-sales); }
+    .info-kv { font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .info-kv .label { color: var(--muted); font-size: 11px; }
+    .info-kv .value { word-break: break-all; }
+    .info-kv .value.ok { color: var(--success); }
+    .info-kv .value.bad { color: var(--error); }
+    .sys-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sys-row .value { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sys-row .status-dot { animation: none; }
+    .ytd-threshold { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
+    .seg-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; flex-shrink: 0; }
+    .seg-badge.b2b { background: color-mix(in srgb, var(--accent-sales) 20%, transparent); color: var(--accent-sales); border: 1px solid color-mix(in srgb, var(--accent-sales) 45%, transparent); }
+    .seg-badge.b2c { background: color-mix(in srgb, var(--accent-marketing) 20%, transparent); color: var(--accent-marketing); border: 1px solid color-mix(in srgb, var(--accent-marketing) 45%, transparent); }
+    .strat-item .strat-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tx-type { font-size: 10px; font-weight: 700; width: 14px; text-align: center; flex-shrink: 0; }
+    .summary-grid { display: grid; gap: 8px; }
+    .summary-item { display: flex; justify-content: space-between; font-size: 13px; }
+    .summary-item .val-income { color: var(--accent-accounting); font-weight: 600; }
+    .summary-item .val-expense { color: var(--error); font-weight: 600; }
+    .summary-item .val-net { font-weight: 600; }
+    .tx-list { display: flex; flex-direction: column; gap: 6px; }
+    .tx-row { display: grid; grid-template-columns: 50px 14px 1fr auto; gap: 7px; font-size: 11px; padding: 8px; background: var(--elevated); border-radius: 8px; border: 1px solid var(--border); align-items: center; }
+    .tx-row .tx-date { color: var(--muted); }
+    .tx-row .tx-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx-row .tx-amount { font-weight: 600; text-align: right; }
+    .tx-row .tx-amount.income { color: var(--accent-accounting); }
+    .tx-row .tx-amount.expense { color: var(--error); }
+    .tx-type.income { color: var(--accent-accounting); }
+    .tx-type.expense { color: var(--error); }
+    .strat-list { display: flex; flex-direction: column; gap: 6px; }
+    .strat-item { font-size: 12px; padding: 8px; background: var(--elevated); border-radius: 8px; border: 1px solid var(--border); }
+    .strat-item .strat-name { font-weight: 600; }
+    .strat-item .strat-meta { color: var(--muted); font-size: 11px; }
+    .strat-action { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; }
+    .strat-action .bullet { color: var(--accent); }
+    .empty-hint { font-size: 12px; color: var(--muted); font-style: italic; }
+    .btn-secondary {
+      width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--elevated); color: var(--text); font-size: 12px; cursor: pointer; transition: var(--t);
+    }
+    .btn-secondary:hover { background: var(--surface); border-color: var(--border-strong); }
+
+    /* ---------- SETTINGS OVERLAY ---------- */
+    .settings-modal {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -48%) scale(0.96);
+      width: 380px; max-width: calc(100vw - 32px);
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5), 0 0 40px rgba(79,110,247,0.12);
+      padding: 20px; z-index: 40; opacity: 0; pointer-events: none; transition: var(--t);
+    }
+    .settings-modal.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+    .settings-modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .settings-modal .sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+    .settings-actions { display: flex; flex-direction: column; gap: 10px; }
+    .settings-model { margin-top: 16px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; word-break: break-all; }
+    .privacy-note { font-size: 10px; color: var(--muted); line-height: 1.5; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <!-- ============ VOICE VIEW ============ -->
+  <div class="voice-view">
+    <div class="top-bar">
+      <div class="brand">
+        <span class="wordmark">James</span>
+        <span class="status-dot" id="statusDot" title="Verbinding"></span>
+      </div>
+      <button type="button" class="icon-btn" id="chatToggle" title="Chat openen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </svg>
+        <span class="unread-dot"></span>
+      </button>
+    </div>
+
+    <div class="stage">
+      <div class="blob-wrap" id="blobWrap" data-state="idle">
+        <div class="ripple"></div>
+        <div class="ripple r2"></div>
+        <div class="blob" id="blob"></div>
+        <div class="orbit"><span></span><span></span><span></span></div>
+      </div>
+      <div class="blob-status" id="blobStatus">Inactief</div>
+      <div class="blob-transcript" id="transcriptLine"></div>
+      <div class="blob-status hidden" id="voiceUnsupported">Spraak niet ondersteund in deze browser</div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="bottom-left">
+        <div class="lang-pill" id="langPill">
+          <button type="button" data-lang="nl" class="active">NL</button>
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="de">DE</button>
+        </div>
+        <select id="language-select" aria-hidden="true" tabindex="-1">
+          <option value="nl">NL</option>
+          <option value="en">EN</option>
+          <option value="de">DE</option>
+        </select>
+        <button type="button" class="icon-btn" id="dashToggle" title="Dashboard openen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" class="mic-btn unavailable" id="voiceToggle" title="Klik om te praten">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/>
+        </svg>
+      </button>
+
+      <div class="bottom-right">
+        <button type="button" class="icon-btn" id="settingsToggle" title="Instellingen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BACKDROP ============ -->
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- ============ CHAT PANEL ============ -->
+  <aside class="chat-panel" id="chatPanel">
+    <div class="chat-head">
+      <div style="display:flex;align-items:center;flex-wrap:wrap;">
+        <span class="context-badge" id="contextBadge">
+          <span class="dot" id="contextDot"></span>
+          <span id="contextName">James</span>
+        </span>
+        <span class="context-hint" id="contextHint">Automatische routing · of kies een agent</span>
+      </div>
+      <button type="button" class="panel-close" id="chatClose" title="Sluiten">×</button>
+    </div>
+    <div class="agent-row" id="agentPills"></div>
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <strong>Welkom bij James</strong>
+        COO-assistent voor KAI Automation Systems. Stel een vraag of kies een agent.
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="messageInput" rows="1" placeholder="Bericht aan James… (Enter verzenden, Shift+Enter nieuwe regel)"></textarea>
+        <button type="button" class="btn-attach" id="btnUpload" title="Factuur/bon uploaden (JPEG, PNG, PDF)">📎</button>
+        <button type="button" class="btn-send" id="btnSend">Verstuur</button>
+      </div>
+      <input type="file" id="invoiceFile" accept="image/jpeg,image/png,application/pdf" class="hidden">
+      <div class="quick-chips">
+        <button type="button" class="chip" data-action="copy">Kopieer laatste</button>
+        <button type="button" class="chip" data-action="clear">Wis gesprek</button>
+        <button type="button" class="chip accounting-only" data-action="expense">Uitgave</button>
+        <button type="button" class="chip accounting-only" data-action="income">Inkomen</button>
+        <button type="button" class="chip accounting-only" data-action="ocr">Bon scannen (OCR)</button>
+      </div>
+      <input type="file" id="ocrFile" accept="image/*" class="hidden">
+    </div>
+  </aside>
+
+  <!-- ============ INFO DRAWER ============ -->
+  <aside class="info-drawer" id="infoDrawer">
+    <div class="drawer-head">
+      <h2>Dashboard</h2>
+      <button type="button" class="panel-close" id="drawerClose" title="Sluiten">×</button>
+    </div>
+    <div class="info-body">
+      <section class="info-section">
+        <h3>SYSTEEM</h3>
+        <div class="info-kv">
+          <div class="sys-row">
+            <span class="label">Foundry</span>
+            <span class="value" id="infoFoundry"><span class="status-dot" id="foundryDot"></span><span id="foundryText">—</span></span>
+          </div>
+          <div><div class="label">Model</div><div class="value" id="infoModel" title="">—</div></div>
+          <div class="metric-bar-wrap" style="margin: 4px 0 0;">
+            <div class="metric-label"><span>RAM</span><span id="ramLabel">—</span></div>
+            <div class="metric-bar"><div class="metric-bar-fill ram" id="ramBar" style="width: 0%"></div></div>
+          </div>
+          <div class="sys-row">
+            <span class="label">RAG</span>
+            <span class="value" id="infoRag">—</span>
+          </div>
+        </div>
+      </section>
+      <section class="info-section">
+        <h3>BOEKHOUDING (DEZE MAAND)</h3>
+        <div class="summary-grid" id="summaryGrid">
+          <div class="summary-item"><span>Inkomsten</span><span class="val-income" id="sumIncome">€ 0,00</span></div>
+          <div class="summary-item"><span>Uitgaven</span><span class="val-expense" id="sumExpenses">€ 0,00</span></div>
+          <div class="summary-item"><span>Netto</span><span class="val-net" id="sumNet">€ 0,00</span></div>
+        </div>
+        <div class="metric-bar-wrap" style="margin-top: 14px;">
+          <div class="metric-label"><span>YTD omzet</span><span id="ytdLabel">€ 0,00</span></div>
+          <div class="metric-bar"><div class="metric-bar-fill" id="ytdBar" style="width: 0%"></div></div>
+          <div class="ytd-threshold" id="ytdThreshold">drempel € 55.000</div>
+        </div>
+      </section>
+      <section class="info-section">
+        <h3>KLANTEN</h3>
+        <div class="strat-list" id="clientList"><p class="empty-hint">Laden…</p></div>
+        <div class="info-kv" style="margin:12px 0 6px;"><div class="label">Openstaande acties: <span id="actionCount">0</span></div></div>
+        <div class="strat-list" id="actionList"><p class="empty-hint">Geen openstaande acties</p></div>
+      </section>
+      <section class="info-section">
+        <h3>CRM</h3>
+        <div class="info-kv" style="margin-bottom: 10px;">
+          <div class="label">Open follow-ups: <span id="crmOpenCount">0</span></div>
+        </div>
+        <div class="strat-list" id="crmUrgentList"><p class="empty-hint">Laden…</p></div>
+        <div style="margin-top: 10px;">
+          <button type="button" class="btn-secondary" id="crmShowAll">Toon alle</button>
+        </div>
+      </section>
+      <section class="info-section">
+        <h3>RECENTE TRANSACTIES</h3>
+        <div class="tx-list" id="txList"><p class="empty-hint">Laden…</p></div>
+      </section>
+      <section class="info-section">
+        <h3>AGENDA</h3>
+        <div class="strat-list" id="agendaList"><p class="empty-hint">Laden…</p></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ============ SETTINGS MODAL ============ -->
+  <div class="settings-modal" id="settingsModal">
+    <h2>Instellingen</h2>
+    <div class="sub">Beheer kennisbank en gesprekslog.</div>
+    <div class="settings-actions">
+      <button type="button" class="btn-secondary" id="btnNewChat">Nieuw gesprek</button>
+      <button type="button" class="btn-secondary" id="btnExport">Exporteer log</button>
+      <button type="button" class="btn-secondary" id="btnReindex">Kennisbank indexeren</button>
+      <button type="button" class="btn-secondary" id="btnServerVoice" title="Achtergrond-spraaklus op de server (geavanceerd)">Server-side voice loop (achtergrond): …</button>
+    </div>
+    <div class="settings-model">Model: <span id="headerModel">—</span></div>
+    <div class="privacy-note">
+      100% lokaal · geen cloud · geen externe API's.<br>Alle data blijft op dit apparaat.
+    </div>
+  </div>
+
+  <script>
+    const AGENTS = [
+      { id: "james", label: "James", accent: "var(--accent-james)" },
+      { id: "accounting", label: "Boekhouding", accent: "var(--accent-accounting)" },
+      { id: "legal", label: "Juridisch", accent: "var(--accent-legal)" },
+      { id: "sales", label: "Sales", accent: "var(--accent-sales)" },
+      { id: "marketing", label: "Marketing", accent: "var(--accent-marketing)" },
+      { id: "onboarding", label: "Onboarding", accent: "var(--accent-onboarding)" },
+      { id: "research", label: "Research", accent: "var(--accent-research)" },
+    ];
+    const AGENT_MAP = Object.fromEntries(AGENTS.map((a) => [a.id, a]));
+
+    let forcedAgent = null;
+    let currentLanguage = "nl";
+    let messages = [];
+    let isLoading = false;
+    let lastJamesText = "";
+    let pendingClientName = null;
+    let pendingToolData = null;
+    let jamesOnline = false;
+    const VAT_THRESHOLD = 55000;
+
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    function parseMarkdown(text) {
+      let s = escapeHtml(text);
+      s = s.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+      s = s.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+      s = s.replace(/\n/g, "<br>");
+      return s;
+    }
+    const formatTime = (d = new Date()) => d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+    const formatEuro = (n) => "€ " + Number(n || 0).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const activeAgentId = () => forcedAgent || "james";
+    const activeAgentMeta = () => AGENT_MAP[activeAgentId()] || AGENT_MAP.james;
+
+    function updateBodyAgentClass() {
+      document.body.classList.toggle("agent-accounting", activeAgentId() === "accounting");
+    }
+    function updateContextBar() {
+      const meta = activeAgentMeta();
+      $("contextDot").style.background = meta.accent;
+      $("contextName").textContent = meta.label;
+      $("contextHint").textContent = forcedAgent
+        ? "Geforceerde agent · berichten gaan naar " + meta.label
+        : "Automatische routing · of kies een agent";
+    }
+    function renderAgentPills() {
+      const c = $("agentPills");
+      c.innerHTML = "";
+      AGENTS.forEach((agent) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "agent-pill" + (forcedAgent === agent.id ? " active" : "");
+        btn.dataset.agent = agent.id;
+        btn.style.setProperty("--pill-accent", agent.accent);
+        btn.textContent = agent.label;
+        btn.addEventListener("click", () => {
+          forcedAgent = forcedAgent === agent.id ? null : agent.id;
+          renderAgentPills(); updateContextBar(); updateBodyAgentClass(); refreshAccountingPanels();
+        });
+        c.appendChild(btn);
+      });
+    }
+
+    /* ---------- Blob state machine ---------- */
+    const BLOB_STATUS_TEXT = { idle: "Inactief", listening: "Luisteren…", thinking: "Nadenken…", speaking: "Spreekt…" };
+    let browserVoiceActive = false; // browser-native voice cycle is on
+    let blobBusy = false;           // local override during thinking/speaking
+    function setBlobState(state) {
+      $("blobWrap").dataset.state = state;
+      $("blobStatus").textContent = BLOB_STATUS_TEXT[state] || "Inactief";
+    }
+    function restBlobState() {
+      // Called when no thinking/speaking is active. Blob is driven entirely by
+      // the local browser voice cycle: listening while active, otherwise idle.
+      setBlobState(browserVoiceActive ? "listening" : "idle");
+    }
+    function updateTranscript() {
+      const last = messages[messages.length - 1];
+      const line = $("transcriptLine");
+      if (!last || !last.text) { line.classList.remove("show"); return; }
+      line.textContent = (last.role === "user" ? "“" + last.text + "”" : last.text).replace(/\s+/g, " ").trim();
+      line.classList.add("show");
+    }
+
+    const SPEECH_LANG = { nl: "nl-NL", en: "en-US", de: "de-DE" };
+    function plainForSpeech(text) {
+      return String(text || "")
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/[*_`#>•▸]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    /* ---------- SpeechSynthesis voice selection ---------- */
+    let selectedVoice = null;
+    function pickVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const norm = (v) => String(v.lang || "").toLowerCase().replace("_", "-");
+      // Prefer exact nl-NL, then en-US, then en-GB.
+      for (const code of ["nl-nl", "en-us", "en-gb"]) {
+        const v = voices.find((vv) => norm(vv) === code);
+        if (v) return v;
+      }
+      // Fall back to any nl / en voice; never a German (de) one.
+      const byPrefix = (p) => voices.find((vv) => norm(vv).startsWith(p));
+      return byPrefix("nl") || byPrefix("en")
+        || voices.find((vv) => !norm(vv).startsWith("de")) || null;
+    }
+    function loadVoices() { selectedVoice = pickVoice(); }
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    // Synthesise + speak with the selected (Dutch/English) voice. Calls onDone
+    // when playback ends (or on error / safety timeout). Never a German voice.
+    function synthSpeak(text, onDone) {
+      const done = typeof onDone === "function" ? onDone : () => {};
+      const spoken = plainForSpeech(text);
+      if (!spoken || !("speechSynthesis" in window)) { done(); return; }
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(spoken);
+        if (!selectedVoice) selectedVoice = pickVoice();
+        if (selectedVoice) { u.voice = selectedVoice; u.lang = selectedVoice.lang; }
+        else { u.lang = SPEECH_LANG[currentLanguage] || "nl-NL"; }
+        u.rate = 1.05;
+        u.pitch = 1.0;
+        let fired = false;
+        const once = () => { if (fired) return; fired = true; done(); };
+        u.onend = once; u.onerror = once;
+        window.speechSynthesis.speak(u);
+        setTimeout(once, Math.max(2000, spoken.length * 80) + 2000); // safety
+      } catch (e) { done(); }
+    }
+
+    // Speak a response for typed/uploaded messages: drives blob speaking -> rest.
+    function speak(text) {
+      blobBusy = true;
+      setBlobState("speaking");
+      synthSpeak(text, () => { blobBusy = false; restBlobState(); });
+    }
+
+    /* ---------- Browser-native voice pipeline (Web Speech API) ---------- */
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const sttSupported = !!SpeechRec;
+    let recognition = null;
+
+    function setMicState() {
+      $("voiceToggle").classList.toggle("active", browserVoiceActive);
+    }
+
+    function startListening() {
+      if (!sttSupported || !browserVoiceActive) return;
+      try {
+        recognition = new SpeechRec();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = SPEECH_LANG[currentLanguage] || "nl-NL";
+        recognition.onresult = (e) => {
+          let transcript = "";
+          try { transcript = (e.results[0][0].transcript || "").trim(); } catch {}
+          if (transcript) handleVoiceTranscript(transcript);
+        };
+        recognition.onerror = () => {};
+        recognition.onend = () => {
+          recognition = null;
+          // Engine stopped without a result (silence/timeout): keep the cycle
+          // going. If we're mid thinking/speaking, blobBusy guards a restart.
+          if (browserVoiceActive && !blobBusy) {
+            setBlobState("listening");
+            setTimeout(() => {
+              if (browserVoiceActive && !blobBusy && !recognition) startListening();
+            }, 300);
+          }
+        };
+        blobBusy = false;
+        setBlobState("listening");
+        recognition.start();
+      } catch (e) {
+        // start() can throw if already running; treat as a hard stop.
+        browserVoiceActive = false;
+        setMicState();
+        restBlobState();
+      }
+    }
+
+    function startBrowserVoice() {
+      if (!sttSupported) return;
+      browserVoiceActive = true;
+      setMicState();
+      startListening();
+    }
+    function stopBrowserVoice() {
+      browserVoiceActive = false;
+      setMicState();
+      if (recognition) { try { recognition.stop(); } catch {} recognition = null; }
+      if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch {} }
+      blobBusy = false;
+      setBlobState("idle");
+    }
+    function toggleBrowserVoice() {
+      if (!sttSupported) return;
+      browserVoiceActive ? stopBrowserVoice() : startBrowserVoice();
+    }
+
+    // Speak a voice-pipeline response, then resume listening (continuous loop).
+    function speakVoiceReply(text) {
+      blobBusy = true;
+      setBlobState("speaking");
+      synthSpeak(text, () => {
+        blobBusy = false;
+        if (browserVoiceActive) startListening();
+        else restBlobState();
+      });
+    }
+
+    async function handleVoiceTranscript(text) {
+      if (recognition) { try { recognition.stop(); } catch {} recognition = null; }
+      messages.push({ role: "user", text, time: new Date(), agent: activeAgentId() });
+      isLoading = true; renderMessages();
+      blobBusy = true; setBlobState("thinking");
+      try {
+        const res = await fetch("/chat", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, force_agent: forcedAgent || null, language: currentLanguage, chat_id: "default", is_voice: true }),
+        });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        applyChatResponse(d);
+        isLoading = false; renderMessages();
+        speakVoiceReply(lastJamesText);
+      } catch {
+        isLoading = false;
+        messages.push({ role: "assistant", text: "Verbinding mislukt. Controleer of James en Foundry draaien.", time: new Date(), agent: "james" });
+        renderMessages();
+        blobBusy = false;
+        if (browserVoiceActive) startListening(); else restBlobState();
+      }
+    }
+
+    function notifyAssistant() {
+      if (!$("chatPanel").classList.contains("open")) $("chatToggle").classList.add("has-unread");
+    }
+
+    function renderMessages() {
+      const container = $("messages");
+      const welcome = $("welcome");
+      container.querySelectorAll(".msg-row, .typing-wrap").forEach((el) => el.remove());
+      welcome.style.display = messages.length === 0 ? "" : "none";
+      messages.forEach((msg) => {
+        const row = document.createElement("div");
+        row.className = "msg-row " + (msg.role === "user" ? "user" : "assistant");
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        if (msg.role === "assistant") {
+          const meta = AGENT_MAP[msg.agent] || AGENT_MAP.james;
+          const badge = document.createElement("div");
+          badge.className = "msg-agent-badge";
+          badge.style.color = meta.accent;
+          badge.innerHTML = `<span style="color:${meta.accent}">●</span> ${escapeHtml(meta.label)}`;
+          bubble.appendChild(badge);
+          const content = document.createElement("div");
+          content.className = "msg-content";
+          if (msg.variant === "warn") content.classList.add("warn");
+          if (msg.variant === "error") content.classList.add("error");
+          content.innerHTML = parseMarkdown(msg.text);
+          bubble.appendChild(content);
+          if (msg.transaction_saved && msg.transaction_id != null) {
+            const tx = document.createElement("div");
+            tx.className = "tx-confirm";
+            tx.textContent = `✓ Transactie opgeslagen · ID #${msg.transaction_id}`;
+            bubble.appendChild(tx);
+          }
+        } else {
+          const content = document.createElement("div");
+          content.className = "msg-content";
+          content.textContent = msg.text;
+          bubble.appendChild(content);
+        }
+        row.appendChild(bubble);
+        if (msg.role === "assistant" && msg.download_url) {
+          const dl = document.createElement("div");
+          dl.className = "download-card";
+          const link = document.createElement("a");
+          link.href = msg.download_url; link.target = "_blank";
+          link.textContent = "⬇ Download rapport";
+          const fname = document.createElement("span");
+          fname.className = "download-filename";
+          fname.textContent = msg.download_filename || "";
+          dl.appendChild(link); dl.appendChild(fname);
+          row.appendChild(dl);
+        }
+        if (msg.role === "assistant" && Array.isArray(msg.buttons) && msg.buttons.length) {
+          const br = document.createElement("div");
+          br.className = "qr-buttons";
+          msg.buttons.forEach((b) => {
+            const qb = document.createElement("button");
+            qb.type = "button";
+            qb.className = "qr-btn";
+            qb.textContent = b.label;
+            qb.addEventListener("click", () => handleQuickReply(b, msg));
+            br.appendChild(qb);
+          });
+          row.appendChild(br);
+        }
+        const time = document.createElement("div");
+        time.className = "msg-time";
+        time.textContent = formatTime(msg.time);
+        row.appendChild(time);
+        container.appendChild(row);
+      });
+      if (isLoading) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg-row assistant typing-wrap";
+        wrap.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+        container.appendChild(wrap);
+      }
+      container.scrollTop = container.scrollHeight;
+      updateTranscript();
+    }
+    function autoResizeTextarea() {
+      const ta = $("messageInput");
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/status");
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        jamesOnline = !!d.foundry_online;
+        $("statusDot").className = "status-dot " + (d.foundry_online ? "online" : "offline");
+        $("headerModel").textContent = d.model || "unknown";
+        const model = d.model || "—";
+        const m = $("infoModel");
+        m.textContent = model.length > 32 ? model.slice(0, 31) + "…" : model;
+        m.title = model;
+        $("foundryDot").className = "status-dot " + (d.foundry_online ? "online" : "offline");
+        const ft = $("foundryText");
+        ft.textContent = d.foundry_online ? "online" : "offline";
+        ft.className = d.foundry_online ? "ok" : "bad";
+        const r = $("infoRag");
+        r.textContent = d.rag_available ? "beschikbaar" : "niet beschikbaar";
+        r.className = "value " + (d.rag_available ? "ok" : "bad");
+        const ram = d.ram_percent ?? 0;
+        $("ramBar").style.width = ram + "%";
+        $("ramLabel").textContent = (d.ram_used_gb ?? 0).toFixed(1) + " / " + (d.ram_total_gb ?? 0).toFixed(0) + " GB";
+      } catch {
+        jamesOnline = false;
+        $("statusDot").className = "status-dot offline";
+        $("foundryDot").className = "status-dot offline";
+        const ft = $("foundryText"); if (ft) { ft.textContent = "offline"; ft.className = "bad"; }
+      }
+    }
+    async function fetchStrategic() {
+      try {
+        const res = await fetch("/strategic");
+        if (!res.ok) return;
+        const d = await res.json();
+        const cl = $("clientList");
+        const clients = (d.clients || []).filter((c) => (c.status || "active") === "active");
+        cl.innerHTML = "";
+        clients.forEach((c) => {
+          const seg = (c.segment || "").toUpperCase();
+          const badge = seg === "B2B"
+            ? '<span class="seg-badge b2b">B2B</span>'
+            : seg === "B2C" ? '<span class="seg-badge b2c">B2C</span>' : "";
+          const el = document.createElement("div");
+          el.className = "strat-item";
+          el.innerHTML = `<div class="strat-name-row"><span class="strat-name">${escapeHtml(c.name)}</span>${badge}</div>
+            <div class="strat-meta">${escapeHtml(c.company || "")}</div>`;
+          cl.appendChild(el);
+        });
+        if (!clients.length) cl.innerHTML = '<p class="empty-hint">Geen actieve klanten</p>';
+        const open = (d.open_actions || []).filter((a) => !a.done);
+        $("actionCount").textContent = open.length;
+        const al = $("actionList");
+        al.innerHTML = "";
+        open.forEach((a) => {
+          const el = document.createElement("div");
+          el.className = "strat-action";
+          el.innerHTML = `<span class="bullet">▸</span><span>${escapeHtml(a.description)}</span>`;
+          al.appendChild(el);
+        });
+        if (!open.length) al.innerHTML = '<p class="empty-hint">Geen openstaande acties</p>';
+      } catch {}
+    }
+    async function fetchAccountingSummary() {
+      try {
+        const res = await fetch("/accounting/summary");
+        if (!res.ok) return;
+        const d = await res.json();
+        $("sumIncome").textContent = formatEuro(d.total_income);
+        $("sumExpenses").textContent = formatEuro(d.total_expenses);
+        $("sumNet").textContent = formatEuro(d.net);
+        $("sumNet").style.color = d.net >= 0 ? "var(--accent-accounting)" : "var(--error)";
+        const ytd = Number(d.ytd_income || 0);
+        const threshold = Number(d.vat_threshold || VAT_THRESHOLD);
+        $("ytdLabel").textContent = formatEuro(ytd);
+        const pct = Math.min(100, threshold > 0 ? (ytd / threshold) * 100 : 0);
+        const bar = $("ytdBar");
+        bar.style.width = pct + "%";
+        bar.style.background = ytd > 50000 ? "var(--error)"
+          : ytd > 45000 ? "var(--accent-legal)" : "var(--accent-accounting)";
+        $("ytdThreshold").textContent = `${formatEuro(ytd)} / ${formatEuro(threshold)} drempel`;
+      } catch {}
+    }
+    async function fetchAccountingRecent() {
+      try {
+        const res = await fetch("/accounting/recent?limit=5");
+        if (!res.ok) return;
+        const d = await res.json();
+        const list = $("txList");
+        const txs = d.transactions || [];
+        if (!txs.length) { list.innerHTML = '<p class="empty-hint">Geen transacties</p>'; return; }
+        list.innerHTML = "";
+        txs.forEach((tx) => {
+          const row = document.createElement("div");
+          row.className = "tx-row";
+          const inc = tx.type === "income";
+          const party = tx.counterparty || tx.description || "—";
+          row.innerHTML = `<span class="tx-date">${escapeHtml((tx.date || "").slice(0,10))}</span>
+            <span class="tx-type ${inc ? "income" : "expense"}" title="${inc ? "Inkomsten" : "Uitgaven"}">${inc ? "I" : "U"}</span>
+            <span class="tx-desc" title="${escapeHtml(party)}">${escapeHtml(party)}</span>
+            <span class="tx-amount ${inc ? "income" : "expense"}">${inc ? "+" : "−"}${formatEuro(tx.amount)}</span>`;
+          list.appendChild(row);
+        });
+      } catch {}
+    }
+    function formatEventStart(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      const wd = d.toLocaleDateString("nl-NL", { weekday: "short" }).replace(/\.$/, "");
+      const mon = d.toLocaleDateString("nl-NL", { month: "short" }).replace(/\.$/, "");
+      const cap = wd.charAt(0).toUpperCase() + wd.slice(1);
+      let s = `${cap} ${d.getDate()} ${mon}`;
+      if (String(iso).length > 10) {
+        s += ", " + d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+      }
+      return s;
+    }
+    async function fetchWorkspaceStatus() {
+      const list = $("agendaList");
+      try {
+        const res = await fetch("/workspace/status");
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        if (!d.configured) {
+          list.innerHTML = '<p class="empty-hint">Google Calendar niet gekoppeld</p>';
+          return;
+        }
+        const events = d.events || [];
+        if (!events.length) {
+          list.innerHTML = '<p class="empty-hint">Geen aankomende afspraken</p>';
+          return;
+        }
+        list.innerHTML = "";
+        events.forEach((ev) => {
+          const el = document.createElement("div");
+          el.className = "strat-item";
+          el.innerHTML = `<div class="strat-meta">${escapeHtml(formatEventStart(ev.start))}</div>
+            <div class="strat-name">${escapeHtml(ev.summary || "(geen titel)")}</div>`;
+          list.appendChild(el);
+        });
+      } catch {
+        list.innerHTML = '<p class="empty-hint">Google Calendar niet gekoppeld</p>';
+      }
+    }
+    function formatCrmDue(iso) {
+      const raw = String(iso || "").slice(0, 10);
+      if (!raw) return "";
+      const d = new Date(raw + "T00:00:00");
+      if (isNaN(d.getTime())) return raw;
+      const mon = d.toLocaleDateString("nl-NL", { month: "short" }).replace(/\.$/, "");
+      return `${d.getDate()} ${mon}`;
+    }
+    function truncateText(s, n = 50) {
+      s = String(s || "");
+      return s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
+    }
+    async function fetchCrmSummary() {
+      const list = $("crmUrgentList");
+      try {
+        const res = await fetch("/crm/summary");
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        const open = Number(d.open_follow_ups || 0);
+        $("crmOpenCount").textContent = open;
+        const urgent = (d.urgent || []).slice(0, 3);
+        if (!urgent.length) {
+          list.innerHTML = '<p class="empty-hint">Geen openstaande follow-ups</p>';
+          return;
+        }
+        list.innerHTML = "";
+        urgent.forEach((u) => {
+          const el = document.createElement("div");
+          el.className = "strat-item";
+          el.innerHTML = `<div class="strat-name">${escapeHtml(u.contact || "")}</div>
+            <div class="strat-meta">${escapeHtml(formatCrmDue(u.due_date))}</div>
+            <div class="strat-meta">${escapeHtml(truncateText(u.description))}</div>`;
+          list.appendChild(el);
+        });
+      } catch {
+        $("crmOpenCount").textContent = "0";
+        list.innerHTML = '<p class="empty-hint">CRM niet beschikbaar</p>';
+      }
+    }
+    // Server-side voice loop (background, power-user) — controlled from the
+    // settings modal, NOT from the mic button. The mic button now owns the
+    // browser-native voice pipeline above.
+    let voiceAvailable = false;
+    let voiceEnabled = false;
+    const SERVER_VOICE_LABEL = "Server-side voice loop (achtergrond)";
+    async function fetchVoiceStatus() {
+      const btn = $("btnServerVoice");
+      if (!btn) return;
+      try {
+        const res = await fetch("/voice/status");
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        voiceAvailable = !!d.available;
+        voiceEnabled = !!d.enabled;
+        const running = !!d.running;
+        btn.disabled = !voiceAvailable;
+        if (!voiceAvailable) {
+          btn.textContent = `${SERVER_VOICE_LABEL}: n.v.t.`;
+          btn.title = "Voice-laag niet beschikbaar (dependencies ontbreken)";
+        } else if (running) {
+          const eng = d.engine && d.engine !== "none" ? ` (${d.engine})` : "";
+          btn.textContent = `${SERVER_VOICE_LABEL}: aan${eng}`;
+          btn.title = "Achtergrondlus staat aan — klik om uit te zetten";
+        } else {
+          btn.textContent = `${SERVER_VOICE_LABEL}: uit`;
+          btn.title = "Achtergrondlus staat uit — klik om aan te zetten";
+        }
+      } catch {
+        voiceAvailable = false;
+        btn.disabled = true;
+        btn.textContent = `${SERVER_VOICE_LABEL}: —`;
+      }
+    }
+    async function toggleVoice() {
+      if (!voiceAvailable) return;
+      const btn = $("btnServerVoice");
+      btn.textContent = `${SERVER_VOICE_LABEL}: …`;
+      try {
+        const res = await fetch("/voice/toggle", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: !voiceEnabled }),
+        });
+        if (!res.ok) throw new Error();
+      } catch {
+        btn.textContent = `${SERVER_VOICE_LABEL}: fout`;
+      }
+      fetchVoiceStatus();
+    }
+
+    function refreshDashboard() {
+      fetchStatus(); fetchAccountingSummary(); fetchAccountingRecent(); fetchStrategic(); fetchCrmSummary(); fetchWorkspaceStatus(); fetchVoiceStatus();
+    }
+    function refreshAccountingPanels() { fetchAccountingSummary(); fetchAccountingRecent(); }
+
+    function applyChatResponse(d) {
+      const agentId = d.agent || "james";
+      lastJamesText = d.response || "";
+      messages.push({
+        role: "assistant", text: lastJamesText, time: new Date(), agent: agentId,
+        transaction_saved: !!d.transaction_saved, transaction_id: d.transaction_id ?? null,
+        download_url: d.download_url || "", download_filename: d.download_filename || "",
+        buttons: Array.isArray(d.buttons) ? d.buttons : null,
+        client_name: d.client_name || null,
+      });
+      if (d.requires_confirmation && d.confirmation_type === "new_client") {
+        pendingClientName = d.client_name || null;
+      }
+      if (d.requires_confirmation && d.confirmation_type === "tool_write") {
+        pendingToolData = d.pending_tool || null;
+      }
+      if (d.transaction_saved) refreshDashboard();
+      else fetchStrategic();
+      notifyAssistant();
+      return lastJamesText;
+    }
+
+    async function sendMessage() {
+      const text = $("messageInput").value.trim();
+      if (!text || isLoading) return;
+      $("messageInput").value = ""; autoResizeTextarea();
+      messages.push({ role: "user", text, time: new Date(), agent: activeAgentId() });
+      isLoading = true; $("btnSend").disabled = true; renderMessages();
+      blobBusy = true; setBlobState("thinking");
+      try {
+        const res = await fetch("/chat", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, force_agent: forcedAgent || null, language: currentLanguage, chat_id: "default" }),
+        });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        applyChatResponse(d);
+        renderMessages();
+        speak(lastJamesText);
+      } catch {
+        messages.push({ role: "assistant", text: "Verbinding mislukt. Controleer of James en Foundry draaien.", time: new Date(), agent: "james" });
+        renderMessages();
+        blobBusy = false; restBlobState();
+      } finally {
+        isLoading = false; $("btnSend").disabled = false; renderMessages(); $("messageInput").focus();
+      }
+    }
+
+    async function sendGreeting() {
+      isLoading = true; renderMessages();
+      try {
+        const res = await fetch("/chat", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: "SYSTEM_GREETING", force_agent: null, language: currentLanguage, chat_id: "default" }),
+        });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        applyChatResponse(d);
+        isLoading = false; renderMessages();
+        speak(lastJamesText);
+      } catch {
+        isLoading = false; renderMessages();
+        blobBusy = false; restBlobState();
+      }
+    }
+
+    async function handleQuickReply(button, msg) {
+      if (button.action === "tool_confirm") return handleToolConfirm(button, msg);
+      if (button.action !== "new_client_type") return;
+      const clientName = msg.client_name || pendingClientName;
+      if (!clientName) return;
+      msg.buttons = null;
+      isLoading = true; renderMessages();
+      blobBusy = true; setBlobState("thinking");
+      try {
+        const res = await fetch("/client/confirm", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ client_name: clientName, type: button.value, language: currentLanguage, chat_id: "default" }),
+        });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        lastJamesText = d.response || "Gereed.";
+        messages.push({
+          role: "assistant", text: lastJamesText, time: new Date(), agent: d.agent || "james",
+          download_url: d.download_url || "", download_filename: d.download_filename || "",
+        });
+        pendingClientName = null;
+        fetchStrategic();
+        notifyAssistant();
+        renderMessages();
+        speak(lastJamesText);
+      } catch {
+        messages.push({ role: "assistant", text: "Kon de klant niet verwerken. Probeer opnieuw.", time: new Date(), agent: "james" });
+        renderMessages();
+        blobBusy = false; restBlobState();
+      } finally {
+        isLoading = false; renderMessages();
+      }
+    }
+    async function handleToolConfirm(button, msg) {
+      msg.buttons = null;
+      const payload = button.value === "confirm"
+        ? { pending_tool: pendingToolData, decision: "confirm", chat_id: "default" }
+        : { decision: "cancel", chat_id: "default" };
+      isLoading = true; renderMessages();
+      blobBusy = true; setBlobState("thinking");
+      try {
+        const res = await fetch("/tool/confirm", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        lastJamesText = d.response || "Gereed.";
+        messages.push({ role: "assistant", text: lastJamesText, time: new Date(), agent: d.agent || "james" });
+        notifyAssistant();
+        renderMessages();
+        speak(lastJamesText);
+      } catch {
+        messages.push({ role: "assistant", text: "Kon de schrijfactie niet uitvoeren. Probeer opnieuw.", time: new Date(), agent: "james", variant: "error" });
+        renderMessages();
+        blobBusy = false; restBlobState();
+      } finally {
+        pendingToolData = null;
+        isLoading = false; renderMessages();
+      }
+    }
+
+    function newChat() {
+      messages = []; forcedAgent = null; pendingClientName = null; pendingToolData = null;
+      renderAgentPills(); updateContextBar(); updateBodyAgentClass(); renderMessages();
+    }
+    function exportLog() {
+      if (!messages.length) return;
+      const lines = messages.map((m) => {
+        const label = AGENT_MAP[m.agent]?.label || m.agent;
+        const ts = m.time instanceof Date ? m.time.toISOString() : new Date().toISOString();
+        return `[${ts}] ${m.role === "user" ? "Gebruiker" : label}: ${m.text}`;
+      });
+      const blob = new Blob([lines.join("\n\n")], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `james-log-${new Date().toISOString().slice(0,10)}.txt`;
+      a.click(); URL.revokeObjectURL(a.href);
+    }
+    const copyLast = () => { if (lastJamesText) navigator.clipboard.writeText(lastJamesText).catch(() => {}); };
+
+    async function reindex() {
+      $("btnReindex").textContent = "Indexeren…";
+      try {
+        const res = await fetch("/knowledge/reindex", { method: "POST" });
+        const d = await res.json();
+        $("btnReindex").textContent = d.available ? `Geïndexeerd (${d.chunks})` : "RAG niet beschikbaar";
+      } catch { $("btnReindex").textContent = "Indexeren mislukt"; }
+      setTimeout(() => ($("btnReindex").textContent = "Kennisbank indexeren"), 4000);
+    }
+
+    async function handleOcr(file) {
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      $("messageInput").value = "Bon scannen…";
+      try {
+        const res = await fetch("/ocr", { method: "POST", body: fd });
+        const d = await res.json();
+        if (d.text) {
+          $("messageInput").value = "Verwerk deze bon en registreer de transactie:\n\n" + d.text;
+        } else {
+          $("messageInput").value = "OCR leverde geen tekst op.";
+        }
+      } catch {
+        $("messageInput").value = "OCR mislukt. Is Tesseract geïnstalleerd?";
+      }
+      autoResizeTextarea(); $("messageInput").focus();
+    }
+
+    async function uploadInvoice(file) {
+      if (!file || isLoading) return;
+      messages.push({ role: "user", text: `📎 ${file.name} uploaden…`, time: new Date(), agent: "accounting" });
+      isLoading = true; $("btnSend").disabled = true; $("btnUpload").disabled = true; renderMessages();
+      blobBusy = true; setBlobState("thinking");
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("counterparty_hint", "");
+        const res = await fetch("/accounting/invoice", { method: "POST", body: fd });
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        lastJamesText = d.response || "";
+        messages.push({
+          role: "assistant", text: lastJamesText, time: new Date(), agent: d.agent || "accounting",
+          transaction_saved: !!d.transaction_saved, transaction_id: d.transaction_id ?? null,
+          variant: d.ocr_confidence === "low" ? "warn" : null,
+        });
+        notifyAssistant();
+        refreshDashboard();
+        renderMessages();
+        speak(lastJamesText);
+      } catch {
+        messages.push({ role: "assistant", text: "Factuur verwerken mislukt. Controleer of James en Tesseract beschikbaar zijn.", time: new Date(), agent: "accounting", variant: "error" });
+        renderMessages();
+        blobBusy = false; restBlobState();
+      } finally {
+        isLoading = false; $("btnSend").disabled = false; $("btnUpload").disabled = false; renderMessages();
+      }
+    }
+
+    /* ---------- Panels / overlays ---------- */
+    function closeAllOverlays() {
+      $("infoDrawer").classList.remove("open");
+      $("settingsModal").classList.remove("open");
+      if (!$("chatPanel").classList.contains("open")) $("backdrop").classList.remove("show");
+    }
+    function openChat() {
+      $("chatPanel").classList.add("open");
+      $("chatToggle").classList.remove("has-unread");
+      $("messageInput").focus();
+    }
+    function closeChat() {
+      $("chatPanel").classList.remove("open");
+      if (!$("infoDrawer").classList.contains("open") && !$("settingsModal").classList.contains("open")) {
+        $("backdrop").classList.remove("show");
+      }
+    }
+    function openDrawer() {
+      $("settingsModal").classList.remove("open");
+      $("infoDrawer").classList.add("open");
+      $("backdrop").classList.add("show");
+      refreshDashboard();
+    }
+    function openSettings() {
+      $("infoDrawer").classList.remove("open");
+      $("settingsModal").classList.add("open");
+      $("backdrop").classList.add("show");
+    }
+    function setLanguage(lang) {
+      currentLanguage = lang;
+      $("language-select").value = lang;
+      document.querySelectorAll("#langPill button").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+    }
+
+    function init() {
+      renderAgentPills(); updateContextBar(); updateBodyAgentClass();
+
+      // Language selector (pills + hidden native select kept in sync)
+      document.querySelectorAll("#langPill button").forEach((b) => {
+        b.addEventListener("click", () => setLanguage(b.dataset.lang));
+      });
+      $("language-select").addEventListener("change", (e) => setLanguage(e.target.value));
+
+      // Chat input
+      $("btnSend").addEventListener("click", sendMessage);
+      $("messageInput").addEventListener("input", autoResizeTextarea);
+      $("messageInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+      });
+
+      // Settings actions
+      $("btnNewChat").addEventListener("click", newChat);
+      $("btnExport").addEventListener("click", exportLog);
+      $("btnReindex").addEventListener("click", reindex);
+      $("btnServerVoice").addEventListener("click", toggleVoice);
+
+      // Mic button — browser-native voice pipeline (Web Speech API).
+      const micBtn = $("voiceToggle");
+      if (sttSupported) {
+        micBtn.classList.remove("unavailable");
+        micBtn.title = "Klik om te praten";
+        micBtn.addEventListener("click", toggleBrowserVoice);
+        $("voiceUnsupported").classList.add("hidden");
+      } else {
+        micBtn.classList.add("unavailable");
+        micBtn.title = "Spraakherkenning niet ondersteund in deze browser";
+        $("voiceUnsupported").classList.remove("hidden");
+      }
+
+      // CRM "show all"
+      $("crmShowAll").addEventListener("click", () => {
+        $("messageInput").value = "James, wie moet ik nog opvolgen?";
+        autoResizeTextarea();
+        openChat();
+        sendMessage();
+      });
+
+      // OCR + invoice upload
+      $("ocrFile").addEventListener("change", (e) => handleOcr(e.target.files[0]));
+      $("btnUpload").addEventListener("click", () => {
+        if (!jamesOnline) {
+          messages.push({ role: "assistant", text: "James is offline. Start Foundry Local en probeer opnieuw om een factuur te uploaden.", time: new Date(), agent: "james", variant: "error" });
+          renderMessages();
+          return;
+        }
+        $("invoiceFile").click();
+      });
+      $("invoiceFile").addEventListener("change", (e) => { uploadInvoice(e.target.files[0]); e.target.value = ""; });
+
+      // Quick chips
+      document.querySelectorAll(".chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const a = chip.dataset.action;
+          if (a === "copy") copyLast();
+          else if (a === "clear") newChat();
+          else if (a === "expense") { $("messageInput").value = "Ik heb een uitgave van "; $("messageInput").focus(); autoResizeTextarea(); }
+          else if (a === "income") { $("messageInput").value = "Ik heb een inkomen van "; $("messageInput").focus(); autoResizeTextarea(); }
+          else if (a === "ocr") { $("ocrFile").click(); }
+        });
+      });
+
+      // Panel toggles
+      $("chatToggle").addEventListener("click", () => {
+        $("chatPanel").classList.contains("open") ? closeChat() : openChat();
+      });
+      $("chatClose").addEventListener("click", closeChat);
+      $("dashToggle").addEventListener("click", () => {
+        $("infoDrawer").classList.contains("open") ? closeAllOverlays() : openDrawer();
+      });
+      $("drawerClose").addEventListener("click", closeAllOverlays);
+      $("settingsToggle").addEventListener("click", () => {
+        $("settingsModal").classList.contains("open") ? closeAllOverlays() : openSettings();
+      });
+      $("backdrop").addEventListener("click", closeAllOverlays);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeChat(); closeAllOverlays(); }
+      });
+
+      refreshDashboard();
+      setInterval(fetchStatus, 5000);
+      setInterval(refreshDashboard, 30000);
+      setInterval(fetchVoiceStatus, 2000);
+
+      // Startup greeting (morning briefing) — displayed + spoken.
+      sendGreeting();
+    }
+    init();
+  </script>
+</body>
+</html>
